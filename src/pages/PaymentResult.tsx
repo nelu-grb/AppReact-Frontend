@@ -1,8 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
+import { ArrowLeft, CheckCircle2, Clock, TriangleAlert, XCircle } from 'lucide-react';
 import { confirmWebpayPayment } from '../services/webpayService';
+import { buttonClass } from '../components/ui';
 
 type ViewState = 'processing' | 'success' | 'cancelled' | 'rejected';
+
+const VIEW_META: Record<Exclude<ViewState, 'processing'>, { title: string; message: string; icon: typeof CheckCircle2; tone: string; ring: string }> = {
+  success: {
+    title: '¡Pago exitoso!',
+    message: 'Tu reserva quedó pagada y lista para tu llegada.',
+    icon: CheckCircle2,
+    tone: 'text-success',
+    ring: 'bg-success-soft',
+  },
+  cancelled: {
+    title: 'Pago cancelado',
+    message: 'Cancelaste el proceso de pago. Tu reserva sigue guardada.',
+    icon: TriangleAlert,
+    tone: 'text-warning',
+    ring: 'bg-warning-soft',
+  },
+  rejected: {
+    title: 'Pago rechazado',
+    message: 'Hubo un problema al procesar tu tarjeta o conectarse al banco.',
+    icon: XCircle,
+    tone: 'text-destructive',
+    ring: 'bg-destructive/10',
+  },
+};
 
 export default function PaymentResult() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -10,7 +36,7 @@ export default function PaymentResult() {
 
   const [view, setView] = useState<ViewState>('processing');
   const [reservationId, setReservationId] = useState<string | null>(null);
-  const started = useRef(false); // evita doble commit por React.StrictMode
+  const started = useRef(false);
 
   useEffect(() => {
     if (started.current) return;
@@ -29,7 +55,6 @@ export default function PaymentResult() {
       return;
     }
 
-    // limpiamos el token de la URL para no reintentar el commit al refrescar
     setSearchParams({}, { replace: true });
 
     confirmWebpayPayment(tokenWs)
@@ -40,49 +65,43 @@ export default function PaymentResult() {
       .catch(() => setView('rejected'));
   }, [searchParams, setSearchParams]);
 
-  return (
-    <div className="flex flex-col items-center justify-center min-h-[60vh] p-4 text-center">
-      <div className="bg-white p-8 rounded-xl shadow-lg max-w-md w-full border">
+  const meta = view === 'processing' ? null : VIEW_META[view];
+  const Icon = meta?.icon;
 
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
+      <div className="card-surface w-full max-w-md p-8 text-center">
         {view === 'processing' && (
           <>
-            <div className="text-blue-500 text-5xl mb-4 animate-pulse">⏳</div>
-            <h2 className="text-2xl font-bold text-gray-800 mb-2">Procesando tu pago…</h2>
-            <p className="text-gray-600 mb-6">Estamos confirmando la transacción con Webpay.</p>
+            <div className="mx-auto mb-5 grid size-16 place-items-center rounded-full bg-accent text-primary">
+              <Clock className="size-8 animate-pulse" />
+            </div>
+            <h2 className="text-2xl font-semibold">Procesando tu pago…</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Estamos confirmando la transacción con Webpay.</p>
+            <div className="mt-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+              <span className="size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+              Conectando con el banco
+            </div>
           </>
         )}
 
-        {view === 'success' && (
+        {meta && Icon && (
           <>
-            <div className="text-green-500 text-5xl mb-4">✅</div>
-            <h2 className="text-2xl font-bold text-gray-800 mb-2">¡Pago Exitoso!</h2>
-            <p className="text-gray-600 mb-6">Tu reserva #{reservationId} quedó pagada y lista para tu llegada.</p>
+            <div className={`mx-auto mb-5 grid size-16 place-items-center rounded-full ${meta.ring} ${meta.tone}`}>
+              <Icon className="size-8" />
+            </div>
+            <h2 className="text-2xl font-semibold">{meta.title}</h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {view === 'success' && reservationId ? `Tu reserva #${reservationId} quedó pagada y lista para tu llegada.` : meta.message}
+            </p>
+            <div className="mt-6 rounded-xl border border-border bg-background px-4 py-3 text-left text-xs text-muted-foreground">
+              <p className="font-semibold text-foreground">Webpay · Transacción segura</p>
+              <p className="mt-1">El estado de tu reserva se actualizó automáticamente en el sistema.</p>
+            </div>
+            <button type="button" onClick={() => navigate('/reservations')} className={buttonClass('default', 'default', 'mt-6 w-full')}>
+              <ArrowLeft className="size-4" /> Volver a mis reservas
+            </button>
           </>
-        )}
-
-        {view === 'cancelled' && (
-          <>
-            <div className="text-yellow-500 text-5xl mb-4">⚠️</div>
-            <h2 className="text-2xl font-bold text-gray-800 mb-2">Pago Cancelado</h2>
-            <p className="text-gray-600 mb-6">Cancelaste el proceso de pago. Tu reserva sigue guardada.</p>
-          </>
-        )}
-
-        {view === 'rejected' && (
-          <>
-            <div className="text-red-500 text-5xl mb-4">❌</div>
-            <h2 className="text-2xl font-bold text-gray-800 mb-2">Pago Rechazado</h2>
-            <p className="text-gray-600 mb-6">Hubo un problema al procesar tu tarjeta o conectarse al banco.</p>
-          </>
-        )}
-
-        {view !== 'processing' && (
-          <button
-            onClick={() => navigate('/reservations')}
-            className="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 transition"
-          >
-            Volver a mis reservas
-          </button>
         )}
       </div>
     </div>
