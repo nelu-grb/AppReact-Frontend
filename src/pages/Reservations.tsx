@@ -65,7 +65,7 @@ function Icon({ children, className = '' }: { children: ReactNode; className?: s
 export default function Reservations() {
   const { fullName, userEmail, isAdmin, isRecepcionista, isHuesped } = useAuth();
   const canManageStatus = isAdmin || isRecepcionista;
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const requestedUnitId = Number(searchParams.get('unitId')) || null;
 
   const [reservations, setReservations] = useState<Reservation[]>([]);
@@ -78,6 +78,14 @@ export default function Reservations() {
   const [searchQuery, setSearchQuery] = useState('');
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(() => Boolean(requestedUnitId));
+
+  // Al llegar desde el catálogo (?unitId=X) abre el modal con esa unidad precargada
+  // y limpia el parámetro del URL para que un reload no vuelva a abrir el formulario.
+  useEffect(() => {
+    if (!requestedUnitId) return;
+    setIsModalOpen(true);
+    setSearchParams({}, { replace: true });
+  }, [requestedUnitId, setSearchParams]);
   const [availableUnits, setAvailableUnits] = useState<any[]>([]);
   const [formData, setFormData] = useState({
     guestId: fullName || '',
@@ -166,11 +174,9 @@ export default function Reservations() {
 
   const handleCreateReservation = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.guestId || !formData.guestEmail || !formData.checkInDate || !formData.checkOutDate || !formData.amount) { alert('Por favor completa todos los campos requeridos.'); return; }
+    if (!formData.guestId || !formData.guestEmail || !formData.checkInDate || !formData.checkOutDate) { alert('Por favor completa todos los campos requeridos.'); return; }
     if (new Date(formData.checkOutDate) <= new Date(formData.checkInDate)) { alert('La fecha de salida debe ser posterior a la fecha de entrada.'); return; }
-    const numericAmount = cleanCLP(formData.amount);
-    if (numericAmount <= 0) { alert('El monto debe ser superior a $0.'); return; }
-    const payload: ReservationRequest = { unitId: formData.unitId, guestId: formData.guestId, guestEmail: formData.guestEmail, startDate: formData.checkInDate, endDate: formData.checkOutDate, totalAmount: numericAmount };
+    const payload: ReservationRequest = { unitId: formData.unitId, guestId: formData.guestId, guestEmail: formData.guestEmail, startDate: formData.checkInDate, endDate: formData.checkOutDate };
     try {
       setIsCreating(true);
       await createReservation(payload);
